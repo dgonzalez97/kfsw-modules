@@ -14,7 +14,7 @@
 #include "radio_crypto_internal.h"
 
 #define LOCAL CONFIG_KFSW_CSP_ADDRESS
-#define PEER CONFIG_KFSW_CSP_UART_PEER_ADDRESS
+#define PARTNER CONFIG_KFSW_RADIO_UHF_CRYPTO_PARTNER
 #define NONCE_BYTES 16U
 /* A 256-bit key written as hexadecimal, two characters to the byte. */
 #define KEY_TEXT_LENGTH 64U
@@ -30,6 +30,9 @@
 /* The budget services size against; this keeps the two equal. */
 BUILD_ASSERT(DATA_HEADER + TAG_BYTES + sizeof(uint32_t) == KFSW_CSP_SECURE_OVERHEAD,
 	     "the framing here is what KFSW_CSP_PAYLOAD_MAX subtracts");
+
+BUILD_ASSERT(PARTNER != 0U, "set CONFIG_KFSW_RADIO_UHF_CRYPTO_PARTNER");
+BUILD_ASSERT(PARTNER != LOCAL, "the radio crypto partner must differ from the local node");
 
 enum frame_type { DATA, HELLO, REPLY };
 
@@ -107,7 +110,7 @@ static void put_header(uint8_t *out, const csp_id_t *id)
 static int sign_control(uint8_t *data, size_t size, bool verify)
 {
 	uint8_t input[AAD_BYTES + REPLY_BYTES - MAC_BYTES];
-	csp_id_t id = {.src = verify ? PEER : LOCAL, .dst = verify ? LOCAL : PEER};
+	csp_id_t id = {.src = verify ? PARTNER : LOCAL, .dst = verify ? LOCAL : PARTNER};
 	size_t written = 0;
 	psa_status_t result;
 
@@ -137,8 +140,8 @@ static int derive_key(const uint8_t *client_boot, const uint8_t *request, const 
 	psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
 
 	memcpy(context, label, sizeof(label));
-	sys_put_be16(transmit ? LOCAL : PEER, context + sizeof(label));
-	sys_put_be16(transmit ? PEER : LOCAL, context + sizeof(label) + 2U);
+	sys_put_be16(transmit ? LOCAL : PARTNER, context + sizeof(label));
+	sys_put_be16(transmit ? PARTNER : LOCAL, context + sizeof(label) + 2U);
 	memcpy(context + sizeof(label) + 4U, client_boot, NONCE_BYTES);
 	memcpy(context + sizeof(label) + 4U + NONCE_BYTES, request, NONCE_BYTES);
 	memcpy(context + sizeof(label) + 4U + 2U * NONCE_BYTES, server, NONCE_BYTES);
@@ -199,7 +202,7 @@ static int connect_locked(void)
 
 	if (result == 0) {
 		pending = true;
-		result = kfsw_uart_codec_control(PEER, hello, sizeof(hello));
+		result = kfsw_uart_codec_control(PARTNER, hello, sizeof(hello));
 	}
 	return result;
 }
@@ -238,7 +241,7 @@ static int hello_received(csp_packet_t *packet)
 		memcpy(peer_boot, client, NONCE_BYTES);
 		memcpy(peer_request, request, NONCE_BYTES);
 		memcpy(server_nonce, fresh, NONCE_BYTES);
-		kfsw_log_info("Radio session from node %u accepted", PEER);
+		kfsw_log_info("Radio session from node %u accepted", PARTNER);
 	}
 	frame_header(reply, REPLY);
 	memcpy(reply + 4, client, NONCE_BYTES);
@@ -246,7 +249,7 @@ static int hello_received(csp_packet_t *packet)
 	memcpy(reply + 4 + 2U * NONCE_BYTES, server_nonce, NONCE_BYTES);
 	int result = sign_control(reply, sizeof(reply), false);
 	if (result == 0) {
-		result = kfsw_uart_codec_control(PEER, reply, sizeof(reply));
+		result = kfsw_uart_codec_control(PARTNER, reply, sizeof(reply));
 	}
 	/* A peer restart also invalidates the old outbound session. */
 	if (new_boot && !pending) {
@@ -260,7 +263,7 @@ static int hello_received(csp_packet_t *packet)
 static int control_received(csp_packet_t *packet)
 {
 	size_t expected = packet->data[3] == HELLO ? HELLO_BYTES : REPLY_BYTES;
-	if (packet->length != expected || packet->id.src != PEER || packet->id.dst != LOCAL ||
+	if (packet->length != expected || packet->id.src != PARTNER || packet->id.dst != LOCAL ||
 	    packet->id.sport != 0 || packet->id.dport != 0 || packet->id.flags != 0 ||
 	    packet->id.pri != 0 || master == 0 || !settings.enabled ||
 	    sign_control(packet->data, expected, true) != 0) {
@@ -277,7 +280,7 @@ static int control_received(csp_packet_t *packet)
 		derive_key(boot_nonce, request_nonce, packet->data + 4 + 2U * NONCE_BYTES, true);
 	if (result == 0) {
 		pending = false;
-		kfsw_log_info("Radio session to node %u established", PEER);
+		kfsw_log_info("Radio session to node %u established", PARTNER);
 	} else {
 		kfsw_log_error("Radio session key not derived: %d", result);
 	}
@@ -357,7 +360,7 @@ static int decode(csp_packet_t *packet)
 	uint64_t sequence = sys_get_be64(packet->data + 4);
 	put_header(aad, &packet->id);
 	memcpy(aad + AAD_BYTES, packet->data, DATA_HEADER);
-	sys_put_be32(PEER, nonce);
+	sys_put_be32(PARTNER, nonce);
 	sys_put_be64(sequence, nonce + 4);
 	if (psa_aead_decrypt(rx_key, PSA_ALG_GCM, nonce, sizeof(nonce), aad, sizeof(aad),
 			     packet->data + DATA_HEADER, packet->length - DATA_HEADER, scratch,

@@ -73,7 +73,7 @@ struct kfsw_radio_crypto_info {
 int kfsw_radio_uhf_crypto_init(void);
 /** Copy protection status and counters. Never exposes key material. */
 void kfsw_radio_uhf_crypto_get(struct kfsw_radio_crypto_info *info);
-/** Start a fresh outbound session with the configured radio peer. */
+/** Start a fresh outbound session with the configured partner node. */
 int kfsw_radio_uhf_crypto_connect(void);
 #endif
 
