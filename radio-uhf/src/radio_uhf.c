@@ -100,7 +100,7 @@ static int cmd_uhf_connect(const struct shell *sh, size_t argc, char **argv)
 
 SHELL_STATIC_SUBCMD_SET_CREATE(uhf_commands,
 #if CONFIG_KFSW_RADIO_UHF_CRYPTO
-    SHELL_CMD_ARG(connect, NULL, "Establish radio sessions with the configured peer.", cmd_uhf_connect, 1, 0),
+    SHELL_CMD_ARG(connect, NULL, "Establish radio sessions with the configured partner node.", cmd_uhf_connect, 1, 0),
 #endif
 	SHELL_CMD_ARG(status, NULL, "Show configured UHF radio identity and status.",
 		      cmd_uhf_status, 1, 0),

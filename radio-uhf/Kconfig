@@ -59,6 +59,16 @@ config KFSW_RADIO_UHF_CRYPTO
 	  other half of the same question and works per socket; on a link with
 	  this codec it adds a tag inside an already sealed frame.
 
+config KFSW_RADIO_UHF_CRYPTO_PARTNER
+	int "CSP node at the other end of the protected link"
+	depends on KFSW_RADIO_UHF_CRYPTO
+	range 0 30 if KFSW_CSP_VERSION_1
+	range 0 16382
+	default 0
+	help
+	  The partner node binds the handshake and session keys. Set it to the
+	  CSP address at the other end of the protected link, not the local node.
+
 config KFSW_RADIO_UHF_CRYPTO_INTERFACE
 	string "KISS interface connected to the radio"
 	depends on KFSW_RADIO_UHF_CRYPTO
