@@ -68,6 +68,8 @@ config KFSW_RADIO_UHF_CRYPTO_PARTNER
 	help
 	  The partner node binds the handshake and session keys. Set it to the
 	  CSP address at the other end of the protected link, not the local node.
+	  Zero is an unset value; crypto builds reject zero and the local address.
+	  This is independent of routing and does not select the UART interface.
 
 config KFSW_RADIO_UHF_CRYPTO_INTERFACE
 	string "KISS interface connected to the radio"
