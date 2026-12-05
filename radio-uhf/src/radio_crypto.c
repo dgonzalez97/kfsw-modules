@@ -4,6 +4,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/util.h>
+#include <kfsw/platform/time.h>
 #include <psa/crypto.h>
 #include <kfsw/comms/csp.h>
 #include <kfsw/comms/uart_codec.h>
@@ -183,7 +184,7 @@ static void frame_header(uint8_t *data, enum frame_type type)
 static int connect_locked(void)
 {
 	uint8_t hello[HELLO_BYTES];
-	int64_t now = k_uptime_get();
+	int64_t now = (int64_t)kfsw_time_monotonic_ms();
 
 	if (master == 0 || !settings.enabled) {
 		return -EACCES;
@@ -223,7 +224,7 @@ static int hello_received(csp_packet_t *packet)
 	uint8_t *request = client + NONCE_BYTES;
 	bool new_boot = rx_key == 0 || memcmp(peer_boot, client, NONCE_BYTES) != 0;
 	bool duplicate = !new_boot && memcmp(peer_request, request, NONCE_BYTES) == 0;
-	int64_t now = k_uptime_get();
+	int64_t now = (int64_t)kfsw_time_monotonic_ms();
 
 	if (!duplicate && now - last_hello < RETRY_MS) {
 		return -EAGAIN;
