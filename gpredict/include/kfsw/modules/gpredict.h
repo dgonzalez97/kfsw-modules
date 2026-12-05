@@ -12,9 +12,9 @@ struct kfsw_param_definition_set;
 struct kfsw_command_definition_set;
 
 /** Parameter table reserved for pass tracking. */
-#define KFSW_GPREDICT_TABLE_ID 52U
+#define KFSW_GPREDICT_PARAM_TABLE_ID 52U
 /** Parameter table name. */
-#define KFSW_GPREDICT_TABLE_NAME "gpredict"
+#define KFSW_GPREDICT_PARAM_TABLE_NAME "gpredict"
 
 /**
  * @defgroup kfsw_modules_gpredict Pass tracking

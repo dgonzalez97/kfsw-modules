@@ -329,8 +329,8 @@ static const struct kfsw_param_definition gpredict_param_definitions[] = {
 KFSW_PARAM_TABLE_FITS_THE_LINK(gpredict_param_definitions);
 
 const struct kfsw_param_definition_set kfsw_gpredict_param_definitions = {
-	.table = KFSW_GPREDICT_TABLE_ID,
-	.name = KFSW_GPREDICT_TABLE_NAME,
+	.table = KFSW_GPREDICT_PARAM_TABLE_ID,
+	.name = KFSW_GPREDICT_PARAM_TABLE_NAME,
 	.description = "Pass tracking state, bearings and grace period",
 	.definitions = gpredict_param_definitions,
 	.count = ARRAY_SIZE(gpredict_param_definitions),
