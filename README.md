@@ -42,7 +42,7 @@ the node.
 | 50 | `radio-uhf` | Identity, status, optional encryption settings |
 | 51 | `temperature-sensor-example`, as `temp_example` | 7: six readings and a writable alarm threshold |
 | 52 | `gpredict` | Pass state, bearings and spacecraft profiles |
-| 67 | `button-test`, as `hw_test` | 5: two counters, three LED controls |
+| 67 | `button-test`, as `button` | 5: two counters, three LED controls |
 
 A duplicate name or address is rejected at startup.
 
@@ -81,7 +81,7 @@ or `ATS...` and doesn't change the `MAVLINK=1` setting.
 ## button-test
 
 `button_test` is a small example of a hardware module with state. Its parameter
-table is `hw_test`; the shell commands are `button_test status` and `test led`.
+table is `button`; the shell commands are `button_test status` and `test led`.
 
 ```text
   button --> edge ISR --> debounce work ----+
@@ -141,6 +141,11 @@ A module can have a public interface, a parameter table, health reporting,
 implementations, a shell command and tests. Only create the directories you
 need: `radio-uhf` has an interface, a table and a Holybro implementation, but no
 health directory.
+
+Every module's Ztest suites live here, in `tests/<suite>/`, and not in k-fsw:
+`button_test`, `gpredict`, `radio_crypto`, `radio_uhf`, `sensor_queue` and
+`temperature_sensor_example`. The k-fsw unit stage runs this directory as a
+second Twister suite root.
 
 A shell command file is the one part that does not belong in the module's static
 archive. Nothing calls into a shell group; the shell finds it through a linker

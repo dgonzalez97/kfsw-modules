@@ -16,6 +16,7 @@ of the system.
 | `src/temperature_sensor_example_commands.c` | The command set, built with `CONFIG_KFSW_COMMAND` |
 | `src/temperature_sensor_example_shell.c` | `temp status`, built with `CONFIG_KFSW_TEMP_EXAMPLE_SHELL` |
 | `../tests/temperature_sensor_example/` | The Ztest suite, which builds without the backend |
+| `../tests/sensor_queue/` | The work queue suite: a slow sensor read does not hold the system work queue |
 
 `TODO(template)` marks the places a new module fills in for its own hardware.
 

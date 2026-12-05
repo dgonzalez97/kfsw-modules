@@ -1,11 +1,11 @@
-menuconfig KFSW_TEMPERATURE_SENSOR_EXAMPLE
+menuconfig KFSW_TEMP_EXAMPLE
 	bool "K-FSW temperature sensor example module"
 	depends on KFSW_PARAM
 	help
 	  Enable the temperature sensor example: a cached reading, read
 	  counters and read-only parameters for housekeeping.
 
-if KFSW_TEMPERATURE_SENSOR_EXAMPLE
+if KFSW_TEMP_EXAMPLE
 
 config KFSW_TEMP_EXAMPLE_SENSOR
 	bool "Read a physical temperature sensor"
@@ -61,4 +61,4 @@ config KFSW_TEMP_EXAMPLE_SHELL
 	help
 	  Add `temp status`, which prints the cached reading and the counters.
 
-endif # KFSW_TEMPERATURE_SENSOR_EXAMPLE
+endif # KFSW_TEMP_EXAMPLE

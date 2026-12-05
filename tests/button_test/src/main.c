@@ -80,15 +80,16 @@ static bool summarize_parameter(const struct kfsw_param_info *info, void *contex
 	struct parameter_visit_summary *summary = context;
 
 	summary->count++;
-	summary->saw_press_count |= strcmp(info->name, "press_count") == 0;
-	summary->saw_last_press_s |= strcmp(info->name, "last_press_s") == 0;
-	summary->saw_led_green |= strcmp(info->name, "led_green") == 0;
-	summary->saw_led_blue |= strcmp(info->name, "led_blue") == 0;
-	summary->saw_led_red |= strcmp(info->name, "led_red") == 0;
-	if ((strcmp(info->name, "press_count") == 0) || (strcmp(info->name, "last_press_s") == 0)) {
+	summary->saw_press_count |= strcmp(info->name, "button_press_count") == 0;
+	summary->saw_last_press_s |= strcmp(info->name, "button_last_press_s") == 0;
+	summary->saw_led_green |= strcmp(info->name, "button_led_green") == 0;
+	summary->saw_led_blue |= strcmp(info->name, "button_led_blue") == 0;
+	summary->saw_led_red |= strcmp(info->name, "button_led_red") == 0;
+	if ((strcmp(info->name, "button_press_count") == 0) ||
+	    (strcmp(info->name, "button_last_press_s") == 0)) {
 		summary->button_values_read_only &= info->read_only;
 	}
-	if (strncmp(info->name, "hw_test_led_", strlen("hw_test_led_")) == 0) {
+	if (strncmp(info->name, "button_led_", strlen("button_led_")) == 0) {
 		summary->led_values_writable &= !info->read_only;
 	}
 	summary->any_persistent |= (info->flags & KFSW_PARAM_FLAG_PERSISTENT) != 0U;
@@ -260,14 +261,14 @@ ZTEST(button_test, test_timestamp_saturates_instead_of_wrapping)
 
 ZTEST(button_test, test_parameter_definition_set_has_stable_nonpersistent_ids)
 {
-	const struct kfsw_param_definition *press_count = find_definition("press_count");
-	const struct kfsw_param_definition *last_press_s = find_definition("last_press_s");
-	const struct kfsw_param_definition *led_green = find_definition("led_green");
-	const struct kfsw_param_definition *led_blue = find_definition("led_blue");
-	const struct kfsw_param_definition *led_red = find_definition("led_red");
+	const struct kfsw_param_definition *press_count = find_definition("button_press_count");
+	const struct kfsw_param_definition *last_press_s = find_definition("button_last_press_s");
+	const struct kfsw_param_definition *led_green = find_definition("button_led_green");
+	const struct kfsw_param_definition *led_blue = find_definition("button_led_blue");
+	const struct kfsw_param_definition *led_red = find_definition("button_led_red");
 
 	zassert_equal(KFSW_BUTTON_TEST_PARAM_TABLE_ID, 67U);
-	zassert_equal(strcmp(KFSW_BUTTON_TEST_PARAM_TABLE_NAME, "hw_test"), 0);
+	zassert_equal(strcmp(KFSW_BUTTON_TEST_PARAM_TABLE_NAME, "button"), 0);
 	zassert_equal(kfsw_button_test_param_definitions.count, 5U);
 	zassert_not_null(press_count);
 	zassert_not_null(last_press_s);
@@ -302,7 +303,7 @@ ZTEST(button_test, test_parameter_definition_set_has_stable_nonpersistent_ids)
 	zassert_false((led_red->flags & KFSW_PARAM_FLAG_PERSISTENT) != 0U);
 }
 
-ZTEST(button_test, test_parameter_visit_contains_hw_test_values)
+ZTEST(button_test, test_parameter_visit_contains_button_test_values)
 {
 	struct parameter_visit_summary summary = {
 		.button_values_read_only = true,
@@ -363,25 +364,25 @@ ZTEST(button_test, test_param_led_writes_share_owner_state_and_reject_invalid_bo
 		.scalar.u8 = 1U,
 	};
 
-	zassert_ok(kfsw_param_set("led_green", &value));
-	zassert_ok(kfsw_param_set("led_blue", &value));
-	zassert_ok(kfsw_param_set("led_red", &value));
+	zassert_ok(kfsw_param_set("button_led_green", &value));
+	zassert_ok(kfsw_param_set("button_led_blue", &value));
+	zassert_ok(kfsw_param_set("button_led_red", &value));
 	zassert_ok(kfsw_button_test_get_status(&status));
 	zassert_true(status.led_green);
 	zassert_true(status.led_blue);
 	zassert_true(status.led_red);
 
 	value.scalar.u8 = 2U;
-	zassert_equal(kfsw_param_set("led_blue", &value), -ERANGE);
+	zassert_equal(kfsw_param_set("button_led_blue", &value), -ERANGE);
 	zassert_ok(kfsw_button_test_get_status(&status));
 	zassert_true(status.led_green);
 	zassert_true(status.led_blue);
 	zassert_true(status.led_red);
 
 	value.scalar.u8 = 0U;
-	zassert_ok(kfsw_param_set("led_green", &value));
-	zassert_ok(kfsw_param_set("led_blue", &value));
-	zassert_ok(kfsw_param_set("led_red", &value));
+	zassert_ok(kfsw_param_set("button_led_green", &value));
+	zassert_ok(kfsw_param_set("button_led_blue", &value));
+	zassert_ok(kfsw_param_set("button_led_red", &value));
 	zassert_ok(kfsw_button_test_get_status(&status));
 	zassert_false(status.led_green);
 	zassert_false(status.led_blue);
@@ -397,8 +398,8 @@ ZTEST(button_test, test_parameter_get_is_live_and_writes_leave_owner_state_uncha
 
 	kfsw_button_test_process_level(true, 42001U);
 	zassert_ok(kfsw_button_test_get_status(&before));
-	zassert_ok(kfsw_param_get("press_count", &press_count));
-	zassert_ok(kfsw_param_get("last_press_s", &last_press_s));
+	zassert_ok(kfsw_param_get("button_press_count", &press_count));
+	zassert_ok(kfsw_param_get("button_last_press_s", &last_press_s));
 	zassert_equal(press_count.type, KFSW_PARAM_U32);
 	zassert_equal(press_count.size, sizeof(uint32_t));
 	zassert_equal(press_count.scalar.u32, before.press_count);
@@ -408,8 +409,8 @@ ZTEST(button_test, test_parameter_get_is_live_and_writes_leave_owner_state_uncha
 
 	press_count.scalar.u32 = 100U;
 	last_press_s.scalar.u32 = 100U;
-	zassert_equal(kfsw_param_set("press_count", &press_count), -EACCES);
-	zassert_equal(kfsw_param_set("last_press_s", &last_press_s), -EACCES);
+	zassert_equal(kfsw_param_set("button_press_count", &press_count), -EACCES);
+	zassert_equal(kfsw_param_set("button_last_press_s", &last_press_s), -EACCES);
 	zassert_ok(kfsw_button_test_get_status(&after));
 	zassert_equal(after.press_count, before.press_count);
 	zassert_equal(after.last_press_s, before.last_press_s);
