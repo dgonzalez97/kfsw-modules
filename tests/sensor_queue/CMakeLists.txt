@@ -7,3 +7,4 @@ target_sources(app PRIVATE src/main.c)
 target_link_libraries(app PRIVATE kfsw::temperature_sensor_example kfsw::services)
 
 zephyr_link_libraries(-Wl,--wrap=kfsw_time_monotonic_ms)
+zephyr_link_libraries(-Wl,--wrap=k_work_reschedule_for_queue)

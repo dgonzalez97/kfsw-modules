@@ -57,7 +57,7 @@ int __wrap_radio_crypto_store_save(const struct radio_crypto_settings *settings)
 	return save_error;
 }
 
-int __wrap_kfsw_radio_host_random(void *data, size_t size)
+int __wrap_kfsw_platform_random(void *data, size_t size)
 {
 	if (random_error) {
 		return -1;
@@ -67,6 +67,17 @@ int __wrap_kfsw_radio_host_random(void *data, size_t size)
 		bytes[i] = random_byte++;
 	}
 	return 0;
+}
+
+int __real_kfsw_platform_random(void *data, size_t size);
+
+ZTEST(radio_crypto, test_platform_entropy_backend)
+{
+	uint8_t bytes[32];
+
+	zassert_equal(__real_kfsw_platform_random(NULL, 1U), -EINVAL);
+	zassert_ok(__real_kfsw_platform_random(NULL, 0U));
+	zassert_ok(__real_kfsw_platform_random(bytes, sizeof(bytes)));
 }
 
 static void aad_header(uint8_t *data, const csp_id_t *id)

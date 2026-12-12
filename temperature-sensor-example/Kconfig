@@ -10,6 +10,7 @@ if KFSW_TEMP_EXAMPLE
 config KFSW_TEMP_EXAMPLE_SENSOR
 	bool "Read a physical temperature sensor"
 	depends on SENSOR
+	select KFSW_SENSOR_WORKQUEUE if !KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE
 	help
 	  Poll the sensor selected by the kfsw,die-temp chosen property. Leave
 	  this off to build without hardware, as the unit tests do.
@@ -40,15 +41,23 @@ config KFSW_TEMP_EXAMPLE_ALARM_MILLI_C
 	  below it clears it. The temp_alarm_mc parameter changes it in flight
 	  and keeps the change across a reset.
 
+config KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE
+	bool "Private temperature sensor workqueue"
+	depends on KFSW_TEMP_EXAMPLE_SENSOR
+	default n
+	help
+	  Isolate this sensor from the platform's shared sensor queue when
+	  measured driver latency requires it. Adds a thread and stack.
+
 config KFSW_TEMP_EXAMPLE_STACK_SIZE
 	int "Sensor workqueue stack size"
-	depends on KFSW_TEMP_EXAMPLE_SENSOR
+	depends on KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE
 	range 1024 8192
 	default 1536
 
 config KFSW_TEMP_EXAMPLE_PRIORITY
 	int "Sensor workqueue priority"
-	depends on KFSW_TEMP_EXAMPLE_SENSOR
+	depends on KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE
 	range 2 15
 	default 5
 	help

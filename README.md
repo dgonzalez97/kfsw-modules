@@ -118,8 +118,8 @@ On the NUCLEO-L496ZG it reads the factory-calibrated die temperature on ADC1
 channel 17; no external wiring is needed.
 
 Reading the ADC takes a driver mutex and sample callbacks run under the table
-lock, so the module polls on its own work queue and the table copies the cached
-reading. If a read fails, `temp_mcu_mc` is set to a reserved value far outside
+lock, so the module polls on the shared sensor queue and the table copies the
+cached reading. If a read fails, `temp_mcu_mc` is set to a reserved value far outside
 any real temperature, `temp_valid` goes to 0 and `temp_failures` increases.
 
 A cached sample older than `KFSW_TEMP_EXAMPLE_MAX_AGE_MS` also reads as invalid.
@@ -146,6 +146,16 @@ Every module's Ztest suites live here, in `tests/<suite>/`, and not in k-fsw:
 `button_test`, `gpredict`, `radio_crypto`, `radio_uhf`, `sensor_queue` and
 `temperature_sensor_example`. The k-fsw unit stage runs this directory as a
 second Twister suite root.
+
+Sensor modules use the platform's `kfsw_sensor_workqueue_get()` by default.
+Select `KFSW_SENSOR_WORKQUEUE` only when the sensor backend is enabled and no
+private queue is requested. Offer a module-specific private queue option,
+default off, for measured isolation needs. Keep driver calls outside cache
+locks; readers copy state and report stale samples without touching hardware.
+
+Module shell commands live in the module behind its own `*_SHELL` Kconfig
+option. The application supplies a shared parent command whenever any enabled
+child needs it, including `comms` for UHF without CSP.
 
 A shell command file is the one part that does not belong in the module's static
 archive. Nothing calls into a shell group; the shell finds it through a linker

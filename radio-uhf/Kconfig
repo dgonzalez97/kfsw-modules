@@ -40,6 +40,7 @@ config KFSW_RADIO_UHF_SHELL
 config KFSW_RADIO_UHF_CRYPTO
 	bool "Authenticated AES-256 radio link"
 	depends on KFSW_CSP_KISS_UART && KFSW_PARAM && KFSW_STORAGE
+	select KFSW_PLATFORM_RANDOM
 	select KFSW_CSP_UART_CODEC
 	select MBEDTLS
 	select MBEDTLS_PSA_CRYPTO_C

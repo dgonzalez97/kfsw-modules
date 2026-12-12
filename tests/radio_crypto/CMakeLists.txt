@@ -15,5 +15,5 @@ zephyr_link_libraries(
     -Wl,--wrap=kfsw_uart_codec_control
     -Wl,--wrap=radio_crypto_store_load
     -Wl,--wrap=radio_crypto_store_save
-    -Wl,--wrap=kfsw_radio_host_random
+    -Wl,--wrap=kfsw_platform_random
 )

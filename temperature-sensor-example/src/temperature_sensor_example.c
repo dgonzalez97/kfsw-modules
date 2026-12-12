@@ -8,6 +8,9 @@
 #include <zephyr/sys/util.h>
 
 #include <kfsw/platform/time.h>
+#if CONFIG_KFSW_TEMP_EXAMPLE_SENSOR && !CONFIG_KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE
+#include <kfsw/platform/sensor_workqueue.h>
+#endif
 #if CONFIG_KFSW_EVENT
 #include <kfsw/services/event.h>
 #endif
@@ -17,7 +20,7 @@
 
 /*
  * Reading the ADC takes a driver mutex and sample callbacks run under the table
- * lock, so the module polls on its own work queue and the table copies the
+ * lock, so sensor I/O runs on a sensor workqueue and the table copies the
  * cached value.
  */
 
@@ -115,8 +118,11 @@ int kfsw_temp_example_clear(void)
 }
 
 #if CONFIG_KFSW_TEMP_EXAMPLE_SENSOR
-static struct k_work_q sensor_queue;
+static struct k_work_q *sensor_queue;
+#if CONFIG_KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE
+static struct k_work_q private_queue;
 static K_THREAD_STACK_DEFINE(sensor_stack, CONFIG_KFSW_TEMP_EXAMPLE_STACK_SIZE);
+#endif
 static void poll_work_handler(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(poll_work, poll_work_handler);
 
@@ -149,8 +155,11 @@ static void poll_work_handler(struct k_work *work)
 	ARG_UNUSED(work);
 
 	(void)sample_once();
-	(void)k_work_reschedule_for_queue(&sensor_queue, &poll_work,
-					  K_MSEC(CONFIG_KFSW_TEMP_EXAMPLE_PERIOD_MS));
+	int result = k_work_reschedule_for_queue(sensor_queue, &poll_work,
+						 K_MSEC(CONFIG_KFSW_TEMP_EXAMPLE_PERIOD_MS));
+	if (result < 0) {
+		kfsw_log_error("Temperature polling stopped: %d", result);
+	}
 }
 #endif
 
@@ -169,10 +178,23 @@ int kfsw_temp_example_init(void)
 		kfsw_log_error("Temperature sensor not ready: %d", result);
 		return result;
 	}
-	k_work_queue_start(&sensor_queue, sensor_stack, K_THREAD_STACK_SIZEOF(sensor_stack),
-			   CONFIG_KFSW_TEMP_EXAMPLE_PRIORITY, NULL);
-	(void)k_thread_name_set(&sensor_queue.thread, "kfsw_temp");
-	(void)k_work_reschedule_for_queue(&sensor_queue, &poll_work, K_NO_WAIT);
+	if (sensor_queue == NULL) {
+#if CONFIG_KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE
+		k_work_queue_start(&private_queue, sensor_stack,
+				   K_THREAD_STACK_SIZEOF(sensor_stack),
+				   CONFIG_KFSW_TEMP_EXAMPLE_PRIORITY, NULL);
+		(void)k_thread_name_set(&private_queue.thread, "kfsw_temp");
+		sensor_queue = &private_queue;
+#else
+		sensor_queue = kfsw_sensor_workqueue_get();
+#endif
+	}
+	result = k_work_reschedule_for_queue(sensor_queue, &poll_work, K_NO_WAIT);
+	if (result < 0) {
+		k_mutex_unlock(&cache_lock);
+		kfsw_log_error("Temperature polling could not start: %d", result);
+		return result;
+	}
 	kfsw_log_info("Temperature sampled every %d ms", CONFIG_KFSW_TEMP_EXAMPLE_PERIOD_MS);
 #endif
 	initialized = true;
