@@ -13,7 +13,7 @@ struct kfsw_param_definition_set;
 /** Parameter table of the button example, in the module band. */
 #define KFSW_BUTTON_TEST_PARAM_TABLE_ID 67U
 /** Parameter table name, kept from when the module was the hardware test. */
-#define KFSW_BUTTON_TEST_PARAM_TABLE_NAME "hw_test"
+#define KFSW_BUTTON_TEST_PARAM_TABLE_NAME "button"
 
 /** @defgroup kfsw_modules_button_test Button test
  *  @ingroup kfsw_modules

@@ -23,19 +23,20 @@ interrupt-driven input and a setting whose write can fail.
 - **Interrupt to work item.** The GPIO edge callback only reschedules a
   delayable work item (`button_test_gpio.c`); the debounced level is read and
   counted there, under the module's mutex, never in the interrupt.
-- **Telemetry from a snapshot.** `press_count` and `last_press_s` are
-  read-only and refreshed by sample callbacks from
+- **Telemetry from a snapshot.** `button_press_count` and
+  `button_last_press_s` are read-only and refreshed by sample callbacks from
   `kfsw_button_test_get_status()`. The table keeps its own copy, so the
   parameter service never reads state guarded by the module's lock.
-- **A setting that can fail.** `led_green`, `led_blue` and `led_red` use
-  `apply`, which drives the GPIO before the value is stored: a GPIO error is
-  returned to the writer and the stored value does not change. A setting
+- **A setting that can fail.** `button_led_green`, `button_led_blue` and
+  `button_led_red` use `apply`, which drives the GPIO before the value is
+  stored: a GPIO error is returned to the writer and the stored value does not
+  change. A setting
   that must survive a reset uses `changed` instead (see the temperature
   example).
 
-The parameter names and the `hw_test` table name predate the rule that names
-start with the module's name. They stay because the ground and
-`k-fsw/tests/button-test-smoke.sh` use them.
+The table is `button` and every name starts with `button_`. The names
+before ICD version 2 (`press_count`, `last_press_s`, `led_green`, `led_blue`,
+`led_red`) are kept as former names, so scripts written for them still work.
 
 ## Tests and coverage
 

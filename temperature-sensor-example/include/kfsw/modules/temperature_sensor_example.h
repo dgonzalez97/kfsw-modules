@@ -64,10 +64,13 @@ struct kfsw_temp_example_reading {
 /**
  * Initialize the cache and start the configured sensor.
  *
- * Queues the first reading on the module's workqueue. The cache stays invalid
+ * Queues the first reading on the shared sensor queue, or the private queue
+ * selected by CONFIG_KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE. The cache stays invalid
  * until that read completes; initialization does not wait for a conversion.
  *
- * @return 0 when initialized, or a negative errno if the sensor cannot be bound.
+ * @return 0 when initialized, or a negative errno if the sensor cannot be bound
+ *         or the first reading cannot be scheduled. A failed initialization
+ *         can be retried.
  */
 int kfsw_temp_example_init(void);
 

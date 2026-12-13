@@ -40,6 +40,7 @@ config KFSW_RADIO_UHF_SHELL
 config KFSW_RADIO_UHF_CRYPTO
 	bool "Authenticated AES-256 radio link"
 	depends on KFSW_CSP_KISS_UART && KFSW_PARAM && KFSW_STORAGE
+	select KFSW_PLATFORM_RANDOM
 	select KFSW_CSP_UART_CODEC
 	select MBEDTLS
 	select MBEDTLS_PSA_CRYPTO_C
@@ -68,6 +69,8 @@ config KFSW_RADIO_UHF_CRYPTO_PARTNER
 	help
 	  The partner node binds the handshake and session keys. Set it to the
 	  CSP address at the other end of the protected link, not the local node.
+	  Zero is an unset value; crypto builds reject zero and the local address.
+	  This is independent of routing and does not select the UART interface.
 
 config KFSW_RADIO_UHF_CRYPTO_INTERFACE
 	string "KISS interface connected to the radio"

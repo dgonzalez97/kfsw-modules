@@ -42,7 +42,7 @@ the node.
 | 50 | `radio-uhf` | Identity, status, optional encryption settings |
 | 51 | `temperature-sensor-example`, as `temp_example` | 7: six readings and a writable alarm threshold |
 | 52 | `gpredict` | Pass state, bearings and spacecraft profiles |
-| 67 | `button-test`, as `hw_test` | 5: two counters, three LED controls |
+| 67 | `button-test`, as `button` | 5: two counters, three LED controls |
 
 A duplicate name or address is rejected at startup.
 
@@ -81,7 +81,7 @@ or `ATS...` and doesn't change the `MAVLINK=1` setting.
 ## button-test
 
 `button_test` is a small example of a hardware module with state. Its parameter
-table is `hw_test`; the shell commands are `button_test status` and `test led`.
+table is `button`; the shell commands are `button_test status` and `test led`.
 
 ```text
   button --> edge ISR --> debounce work ----+
@@ -118,8 +118,8 @@ On the NUCLEO-L496ZG it reads the factory-calibrated die temperature on ADC1
 channel 17; no external wiring is needed.
 
 Reading the ADC takes a driver mutex and sample callbacks run under the table
-lock, so the module polls on its own work queue and the table copies the cached
-reading. If a read fails, `temp_mcu_mc` is set to a reserved value far outside
+lock, so the module polls on the shared sensor queue and the table copies the
+cached reading. If a read fails, `temp_mcu_mc` is set to a reserved value far outside
 any real temperature, `temp_valid` goes to 0 and `temp_failures` increases.
 
 A cached sample older than `KFSW_TEMP_EXAMPLE_MAX_AGE_MS` also reads as invalid.
@@ -141,6 +141,21 @@ A module can have a public interface, a parameter table, health reporting,
 implementations, a shell command and tests. Only create the directories you
 need: `radio-uhf` has an interface, a table and a Holybro implementation, but no
 health directory.
+
+Every module's Ztest suites live here, in `tests/<suite>/`, and not in k-fsw:
+`button_test`, `gpredict`, `radio_crypto`, `radio_uhf`, `sensor_queue` and
+`temperature_sensor_example`. The k-fsw unit stage runs this directory as a
+second Twister suite root.
+
+Sensor modules use the platform's `kfsw_sensor_workqueue_get()` by default.
+Select `KFSW_SENSOR_WORKQUEUE` only when the sensor backend is enabled and no
+private queue is requested. Offer a module-specific private queue option,
+default off, for measured isolation needs. Keep driver calls outside cache
+locks; readers copy state and report stale samples without touching hardware.
+
+Module shell commands live in the module behind its own `*_SHELL` Kconfig
+option. The application supplies a shared parent command whenever any enabled
+child needs it, including `comms` for UHF without CSP.
 
 A shell command file is the one part that does not belong in the module's static
 archive. Nothing calls into a shell group; the shell finds it through a linker

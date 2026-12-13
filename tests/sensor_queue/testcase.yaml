@@ -1,0 +1,11 @@
+tests:
+  kfsw.modules.sensor_queue:
+    tags: [unit, modules, sensor]
+    platform_allow: [native_sim/native/64]
+    integration_platforms: [native_sim/native/64]
+  kfsw.modules.sensor_queue.private:
+    tags: [unit, modules, sensor]
+    platform_allow: [native_sim/native/64]
+    integration_platforms: [native_sim/native/64]
+    extra_configs:
+      - CONFIG_KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE=y

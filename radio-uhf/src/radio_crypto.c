@@ -4,6 +4,8 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/util.h>
+#include <kfsw/platform/time.h>
+#include <kfsw/platform/random.h>
 #include <psa/crypto.h>
 #include <kfsw/comms/csp.h>
 #include <kfsw/comms/uart_codec.h>
@@ -36,20 +38,8 @@ BUILD_ASSERT(PARTNER != LOCAL, "the radio crypto partner must differ from the lo
 
 enum frame_type { DATA, HELLO, REPLY };
 
-#if CONFIG_BOARD_NATIVE_SIM
-int kfsw_radio_host_random(void *data, size_t size);
-static int radio_random(uint8_t *data, size_t size)
-{
-	return kfsw_radio_host_random(data, size);
-}
-#else
-BUILD_ASSERT(IS_ENABLED(CONFIG_CSPRNG_ENABLED) && !IS_ENABLED(CONFIG_TEST_CSPRNG_GENERATOR),
-	     "Radio sessions require a secure entropy source");
-static int radio_random(uint8_t *data, size_t size)
-{
-	return psa_generate_random(data, size) == PSA_SUCCESS ? 0 : -EIO;
-}
-#endif
+BUILD_ASSERT(IS_ENABLED(CONFIG_KFSW_PLATFORM_SECURE_RANDOM),
+	     "Radio sessions require a secure platform entropy source");
 
 static K_MUTEX_DEFINE(crypto_lock);
 /* Serialize settings writers without making packets wait for flash I/O. */
@@ -183,7 +173,7 @@ static void frame_header(uint8_t *data, enum frame_type type)
 static int connect_locked(void)
 {
 	uint8_t hello[HELLO_BYTES];
-	int64_t now = k_uptime_get();
+	int64_t now = (int64_t)kfsw_time_monotonic_ms();
 
 	if (master == 0 || !settings.enabled) {
 		return -EACCES;
@@ -192,7 +182,7 @@ static int connect_locked(void)
 		return -EAGAIN;
 	}
 	last_request = now;
-	if (radio_random(request_nonce, sizeof(request_nonce)) != 0) {
+	if (kfsw_platform_random(request_nonce, sizeof(request_nonce)) != 0) {
 		return -EIO;
 	}
 	frame_header(hello, HELLO);
@@ -223,7 +213,7 @@ static int hello_received(csp_packet_t *packet)
 	uint8_t *request = client + NONCE_BYTES;
 	bool new_boot = rx_key == 0 || memcmp(peer_boot, client, NONCE_BYTES) != 0;
 	bool duplicate = !new_boot && memcmp(peer_request, request, NONCE_BYTES) == 0;
-	int64_t now = k_uptime_get();
+	int64_t now = (int64_t)kfsw_time_monotonic_ms();
 
 	if (!duplicate && now - last_hello < RETRY_MS) {
 		return -EAGAIN;
@@ -231,7 +221,7 @@ static int hello_received(csp_packet_t *packet)
 	last_hello = now;
 	if (!duplicate) {
 		uint8_t fresh[NONCE_BYTES];
-		if (radio_random(fresh, sizeof(fresh)) != 0) {
+		if (kfsw_platform_random(fresh, sizeof(fresh)) != 0) {
 			return -EIO;
 		}
 		int result = derive_key(client, request, fresh, false);
@@ -396,7 +386,8 @@ int kfsw_radio_uhf_crypto_init(void)
 		return result;
 	}
 	k_mutex_lock(&crypto_lock, K_FOREVER);
-	if (psa_crypto_init() != PSA_SUCCESS || radio_random(boot_nonce, sizeof(boot_nonce)) != 0) {
+	if (psa_crypto_init() != PSA_SUCCESS ||
+	    kfsw_platform_random(boot_nonce, sizeof(boot_nonce)) != 0) {
 		result = -EIO;
 	} else {
 		result = radio_crypto_store_load(&settings);
@@ -461,7 +452,7 @@ int radio_crypto_validate_key(const char *text)
 static void save_settings(struct radio_crypto_settings *next, bool changed_key)
 {
 	uint8_t fresh[NONCE_BYTES];
-	int result = radio_random(fresh, sizeof(fresh));
+	int result = kfsw_platform_random(fresh, sizeof(fresh));
 
 	if (result == 0) {
 		result = radio_crypto_store_save(next);

@@ -16,6 +16,7 @@ of the system.
 | `src/temperature_sensor_example_commands.c` | The command set, built with `CONFIG_KFSW_COMMAND` |
 | `src/temperature_sensor_example_shell.c` | `temp status`, built with `CONFIG_KFSW_TEMP_EXAMPLE_SHELL` |
 | `../tests/temperature_sensor_example/` | The Ztest suite, which builds without the backend |
+| `../tests/sensor_queue/` | The work queue suite: a slow sensor read does not hold the system work queue |
 
 `TODO(template)` marks the places a new module fills in for its own hardware.
 
@@ -44,13 +45,24 @@ of the system.
   temperature and the alarm count; from the ground, the `hk_define` command
   takes the same text.
 
-## Why a work queue of its own
+## Sensor workqueue
 
-A conversion can block on the sensor driver, and the system work queue also
-runs the watchdog keep-alive. So the module polls on its own queue
-(`CONFIG_KFSW_TEMP_EXAMPLE_STACK_SIZE`, `CONFIG_KFSW_TEMP_EXAMPLE_PRIORITY`).
-A module whose reads never block uses a delayable work item on the system
-queue instead.
+A conversion can block on the sensor driver, and the system workqueue also
+runs the watchdog keep-alive. The module therefore uses the platform's shared
+sensor queue by default. `CONFIG_KFSW_SENSOR_WORKQUEUE_STACK_SIZE` and
+`CONFIG_KFSW_SENSOR_WORKQUEUE_PRIORITY` set its stack and priority. No sensor
+queue is allocated when the hardware backend is disabled.
+
+`CONFIG_KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE` defaults to off. Enable it when
+measured driver latency requires isolation from other sensors; it adds a
+private thread and stack with `CONFIG_KFSW_TEMP_EXAMPLE_STACK_SIZE` and
+`CONFIG_KFSW_TEMP_EXAMPLE_PRIORITY`. Both modes leave cache reads and the
+system queue available while a conversion blocks. Shared consumers delay one
+another, so stale sample handling remains required.
+
+Initialization returns an error if the first poll cannot be scheduled and can
+be retried. A later scheduling failure logs that polling stopped; cache age
+then exposes stale data.
 
 ## Tests and coverage
 
