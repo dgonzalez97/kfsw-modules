@@ -286,6 +286,73 @@ ZTEST(radio_crypto, test_replay_after_receiver_restart)
 	zassert_ok(codec->decode(&fresh));
 }
 
+static size_t count_controls(uint8_t type)
+{
+	size_t count = 0;
+	for (size_t i = 0; i < control_count; i++) {
+		count += controls[i].data[3] == type ? 1U : 0U;
+	}
+	return count;
+}
+
+ZTEST(radio_crypto, test_restarted_listener_asks_for_a_new_session)
+{
+	csp_packet_t request = hello(7);
+	zassert_equal(codec->decode(&request), 1);
+	csp_packet_t old = protected_packet(last_control(2), 1);
+	csp_packet_t again = old;
+	csp_packet_t first = *last_control(1);
+
+	/* A node that only listens restarts; its partner keeps the old session. */
+	zassert_ok(kfsw_radio_uhf_crypto_init());
+	k_msleep(1100);
+	control_count = 0;
+	zassert_true(codec->decode(&old) < 0);
+	zassert_equal(count_controls(1), 1);
+	/* The partner renews its session only for an identity it has not seen. */
+	zassert_true(memcmp(last_control(1)->data + 4, first.data + 4, 16) != 0);
+	/* Rejected packets cannot make it transmit more than once a second. */
+	zassert_true(codec->decode(&again) < 0);
+	zassert_equal(count_controls(1), 1);
+}
+
+ZTEST(radio_crypto, test_replayed_hello_does_not_end_the_link)
+{
+	csp_packet_t request = hello(7);
+	zassert_equal(codec->decode(&request), 1);
+	csp_packet_t data = protected_packet(last_control(2), 1);
+	csp_packet_t replay = hello(9);
+
+	k_msleep(1100);
+	zassert_equal(codec->decode(&replay), 1);
+	k_msleep(1100);
+	control_count = 0;
+	zassert_true(codec->decode(&data) < 0);
+	zassert_equal(count_controls(1), 1);
+}
+
+ZTEST(radio_crypto, test_lost_reply_is_asked_for_again)
+{
+	csp_packet_t request = hello(8);
+	zassert_equal(codec->decode(&request), 1);
+	csp_packet_t reply = *last_control(1);
+	reply.id = (csp_id_t){.src = 16, .dst = 2};
+	reply.data[3] = 2;
+	reply.length = 84;
+	memset(reply.data + 36, 0xac, 16);
+	sign(&reply);
+	zassert_equal(codec->decode(&reply), 1);
+
+	k_msleep(1100);
+	control_count = 0;
+	zassert_ok(kfsw_radio_uhf_crypto_connect());
+	zassert_equal(count_controls(1), 1);
+	k_msleep(1100);
+	csp_packet_t packet = {.id = {.src = 2, .dst = 16, .dport = 10}, .length = 4};
+	zassert_ok(codec->encode(&packet));
+	zassert_equal(count_controls(1), 2);
+}
+
 ZTEST(radio_crypto, test_key_redaction_and_storage_failure)
 {
 	struct kfsw_param_value value = {.type = KFSW_PARAM_STRING};

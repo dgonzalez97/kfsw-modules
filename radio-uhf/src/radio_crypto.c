@@ -277,6 +277,21 @@ static int control_received(csp_packet_t *packet)
 	return result;
 }
 
+/* The partner still uses a session this node no longer has. It renews its own
+ * only for a boot identity it has not seen, so take a new one and say hello.
+ */
+static void recover_session(void)
+{
+	uint8_t fresh[NONCE_BYTES];
+
+	if ((int64_t)kfsw_time_monotonic_ms() - last_request < RETRY_MS || master == 0 ||
+	    kfsw_platform_random(fresh, sizeof(fresh)) != 0) {
+		return;
+	}
+	memcpy(boot_nonce, fresh, sizeof(boot_nonce));
+	(void)connect_locked();
+}
+
 static int encode(csp_packet_t *packet)
 {
 	uint8_t nonce[12], aad[AAD_BYTES + DATA_HEADER];
@@ -287,8 +302,11 @@ static int encode(csp_packet_t *packet)
 	if (!settings.enabled || !settings.tx) {
 		goto done;
 	}
-	if (tx_key == 0) {
+	if (tx_key == 0 || pending) {
+		/* A request without an answer is repeated, at most once per RETRY_MS. */
 		(void)connect_locked();
+	}
+	if (tx_key == 0) {
 		result = -EAGAIN;
 		goto done;
 	}
@@ -342,8 +360,13 @@ static int decode(csp_packet_t *packet)
 		result = framed ? -EACCES : 0;
 		goto done;
 	}
-	if (!framed || packet->data[2] != 1 || packet->data[3] != DATA || rx_key == 0 ||
+	if (!framed || packet->data[2] != 1 || packet->data[3] != DATA ||
 	    packet->length < DATA_HEADER + TAG_BYTES) {
+		result = -EACCES;
+		goto done;
+	}
+	if (rx_key == 0) {
+		recover_session();
 		result = -EACCES;
 		goto done;
 	}
@@ -355,6 +378,7 @@ static int decode(csp_packet_t *packet)
 	if (psa_aead_decrypt(rx_key, PSA_ALG_GCM, nonce, sizeof(nonce), aad, sizeof(aad),
 			     packet->data + DATA_HEADER, packet->length - DATA_HEADER, scratch,
 			     sizeof(scratch), &written) != PSA_SUCCESS) {
+		recover_session();
 		result = -EACCES;
 		goto done;
 	}

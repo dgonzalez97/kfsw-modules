@@ -67,7 +67,10 @@ save applies the change and clears the sessions; a failed save keeps the old
 settings. Storage writes do not hold the packet-processing lock.
 
 Authenticated handshakes and packet counters reject replayed data, including
-after reset. A replayed handshake can interrupt a session. Receive decoding
+after reset. A replayed handshake can interrupt a session. A node that cannot
+read its partner's packets asks for a new session, and a request without an
+answer is repeated, both at most once a second. The link then recovers without
+an operator; the packets sent meanwhile are lost. Receive decoding
 runs outside the interrupt handler; transmit encoding runs in the caller.
 The link keeps libcsp's KISS framing and leaves modem settings unchanged.
 
