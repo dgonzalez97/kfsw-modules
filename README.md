@@ -133,10 +133,20 @@ degrees, so use it as a trend.
 
 ## gpredict
 
-Tracks pass state and bearings with a grace period before parking after a gap
-in predictor updates. Spacecraft profiles hold pass settings. Parameter and
-command interfaces are included when their services are enabled. The hamlib
-protocol adapters and rotator and radio drivers are not part of this module.
+Choose the delay in [the pass tracking menu](gpredict/Kconfig) with
+`CONFIG_KFSW_GPREDICT_GRACE_MS`. The timer starts at the last bearing.
+With the five-second default, the module holds after five seconds of
+silence and parks after ten. A late poll can go directly to park.
+
+Spacecraft profiles hold pass settings. Enable the parameter and command
+services to expose their interfaces. The host supplies the predictor
+protocol, the rotator and radio drivers.
+
+From the west workspace root, test the transitions without hardware.
+
+```bash
+./k-fsw/tools/ci/unit.sh -s kfsw.modules.gpredict
+```
 
 ## Module layout
 

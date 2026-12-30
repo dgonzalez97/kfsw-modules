@@ -53,7 +53,6 @@ static K_WORK_DELAYABLE_DEFINE(silence_work, silence_work_handler);
 /* Lifetime counters saturate; one that wraps hides what it was counting. */
 static void count_up(uint32_t *counter)
 {
-	/* Saturate: a wrapped counter reads as a quiet pass. */
 	if (*counter < UINT32_MAX) {
 		(*counter)++;
 	}
@@ -62,83 +61,32 @@ static void count_up(uint32_t *counter)
 enum kfsw_gpredict_state kfsw_gpredict_next(enum kfsw_gpredict_state state,
 					    enum kfsw_gpredict_event event)
 {
-	switch (state) {
-	case KFSW_GPREDICT_PARKED:
-		switch (event) {
-		case KFSW_GPREDICT_EVENT_BEARING:
-			return KFSW_GPREDICT_TRACKING;
-		case KFSW_GPREDICT_EVENT_SILENCE:
-		case KFSW_GPREDICT_EVENT_PARKED:
-		case KFSW_GPREDICT_EVENT_CLEARED:
-			return KFSW_GPREDICT_PARKED;
-		case KFSW_GPREDICT_EVENT_PARK_COMMANDED:
-			return KFSW_GPREDICT_PARKING;
-		case KFSW_GPREDICT_EVENT_FAULT:
-			return KFSW_GPREDICT_FAULT;
-		}
-		break;
-	case KFSW_GPREDICT_TRACKING:
-		switch (event) {
-		case KFSW_GPREDICT_EVENT_BEARING:
-		case KFSW_GPREDICT_EVENT_PARKED:
-		case KFSW_GPREDICT_EVENT_CLEARED:
-			return KFSW_GPREDICT_TRACKING;
-		case KFSW_GPREDICT_EVENT_SILENCE:
-			return KFSW_GPREDICT_HOLDING;
-		case KFSW_GPREDICT_EVENT_PARK_COMMANDED:
-			return KFSW_GPREDICT_PARKING;
-		case KFSW_GPREDICT_EVENT_FAULT:
-			return KFSW_GPREDICT_FAULT;
-		}
-		break;
-	case KFSW_GPREDICT_HOLDING:
-		switch (event) {
-		case KFSW_GPREDICT_EVENT_BEARING:
-			return KFSW_GPREDICT_TRACKING;
-		case KFSW_GPREDICT_EVENT_SILENCE:
-		case KFSW_GPREDICT_EVENT_PARK_COMMANDED:
-			return KFSW_GPREDICT_PARKING;
-		case KFSW_GPREDICT_EVENT_PARKED:
-		case KFSW_GPREDICT_EVENT_CLEARED:
-			return KFSW_GPREDICT_HOLDING;
-		case KFSW_GPREDICT_EVENT_FAULT:
-			return KFSW_GPREDICT_FAULT;
-		}
-		break;
-	case KFSW_GPREDICT_PARKING:
-		switch (event) {
-		/*
-		 * A pass does not resume halfway into a park. The park finishes
-		 * and the bearing after that starts the next pass.
-		 */
-		case KFSW_GPREDICT_EVENT_BEARING:
-		case KFSW_GPREDICT_EVENT_SILENCE:
-		case KFSW_GPREDICT_EVENT_PARK_COMMANDED:
-		case KFSW_GPREDICT_EVENT_CLEARED:
-			return KFSW_GPREDICT_PARKING;
-		case KFSW_GPREDICT_EVENT_PARKED:
-			return KFSW_GPREDICT_PARKED;
-		case KFSW_GPREDICT_EVENT_FAULT:
-			return KFSW_GPREDICT_FAULT;
-		}
-		break;
-	case KFSW_GPREDICT_FAULT:
-		switch (event) {
-		case KFSW_GPREDICT_EVENT_CLEARED:
-			return KFSW_GPREDICT_PARKED;
-		/* An operator clears a fault. Nothing else leaves it. */
-		case KFSW_GPREDICT_EVENT_BEARING:
-		case KFSW_GPREDICT_EVENT_SILENCE:
-		case KFSW_GPREDICT_EVENT_PARKED:
-		case KFSW_GPREDICT_EVENT_PARK_COMMANDED:
-		case KFSW_GPREDICT_EVENT_FAULT:
-			return KFSW_GPREDICT_FAULT;
-		}
-		break;
+	if ((unsigned int)state > KFSW_GPREDICT_FAULT) {
+		return KFSW_GPREDICT_FAULT;
+	}
+	if (state == KFSW_GPREDICT_FAULT) {
+		return event == KFSW_GPREDICT_EVENT_CLEARED ? KFSW_GPREDICT_PARKED : state;
 	}
 
-	/* Not a state and event pair this module defines: contain it. */
-	return KFSW_GPREDICT_FAULT;
+	switch (event) {
+	case KFSW_GPREDICT_EVENT_BEARING:
+		/* The park must finish before the next pass can start. */
+		return state == KFSW_GPREDICT_PARKING ? state : KFSW_GPREDICT_TRACKING;
+	case KFSW_GPREDICT_EVENT_SILENCE:
+		if (state == KFSW_GPREDICT_TRACKING) {
+			return KFSW_GPREDICT_HOLDING;
+		}
+		return state == KFSW_GPREDICT_HOLDING ? KFSW_GPREDICT_PARKING : state;
+	case KFSW_GPREDICT_EVENT_PARKED:
+		return state == KFSW_GPREDICT_PARKING ? KFSW_GPREDICT_PARKED : state;
+	case KFSW_GPREDICT_EVENT_PARK_COMMANDED:
+		return KFSW_GPREDICT_PARKING;
+	case KFSW_GPREDICT_EVENT_CLEARED:
+		return state;
+	case KFSW_GPREDICT_EVENT_FAULT:
+	default:
+		return KFSW_GPREDICT_FAULT;
+	}
 }
 
 const char *kfsw_gpredict_state_name(enum kfsw_gpredict_state state)
@@ -393,30 +341,32 @@ void gpredict_grace_set(uint32_t grace_ms)
 	(void)k_mutex_lock(&tracker_lock, K_FOREVER);
 	tracker.grace_ms = grace_ms;
 	if (pass_is_live()) {
-		/* A shortened grace must not have to wait out the old one. */
-		(void)k_work_reschedule(&silence_work, K_MSEC(grace_ms));
+		/* Recalculate both deadlines from the last bearing. */
+		(void)k_work_reschedule(&silence_work, K_NO_WAIT);
 	}
 	k_mutex_unlock(&tracker_lock);
 }
 
 void gpredict_silence_check(void)
 {
-	uint32_t waited;
-
 	(void)k_mutex_lock(&tracker_lock, K_FOREVER);
-	waited = silence_now();
-	if (pass_is_live() && (waited >= tracker.grace_ms)) {
+	const uint32_t waited = silence_now();
+	const uint32_t park_ms = 2U * tracker.grace_ms;
+
+	/* A late worker can cross both deadlines. A repeated check at the
+	 * first deadline must never count as a second period of silence.
+	 */
+	if (tracker.state == KFSW_GPREDICT_TRACKING && waited >= tracker.grace_ms) {
+		apply_event(KFSW_GPREDICT_EVENT_SILENCE);
+	}
+	if (tracker.state == KFSW_GPREDICT_HOLDING && waited >= park_ms) {
 		apply_event(KFSW_GPREDICT_EVENT_SILENCE);
 	}
 	if (pass_is_live()) {
-		/*
-		 * Wake when the grace period is actually up, not a whole one
-		 * later. Waking early by a tick and then waiting again would
-		 * take two periods to notice a pass that ended.
-		 */
-		(void)k_work_reschedule(&silence_work, K_MSEC((waited < tracker.grace_ms)
-								      ? (tracker.grace_ms - waited)
-								      : tracker.grace_ms));
+		const uint32_t deadline =
+			tracker.state == KFSW_GPREDICT_TRACKING ? tracker.grace_ms : park_ms;
+
+		(void)k_work_reschedule(&silence_work, K_MSEC(deadline - waited));
 	}
 	k_mutex_unlock(&tracker_lock);
 }

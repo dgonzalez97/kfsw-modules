@@ -31,9 +31,8 @@ struct kfsw_command_definition_set;
  * conversation stops. A rotator left at the last bearing it was given points
  * at nothing; one that returns to its park position in the middle of a pass is
  * worse, because the pass is lost and nobody is told. So the decision is a
- * state machine with a grace period: a gap shorter than the grace is a gap in
- * the predictor, and the antenna holds; a gap longer than it is the end of the
- * pass, and the antenna parks.
+ * state machine with two deadlines measured from the last accepted bearing.
+ * After one grace period the antenna holds. After two it starts parking.
  *
  * @{
  */

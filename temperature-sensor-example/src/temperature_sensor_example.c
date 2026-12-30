@@ -121,6 +121,8 @@ int kfsw_temp_example_clear(void)
 static struct k_work_q *sensor_queue;
 #if CONFIG_KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE
 static struct k_work_q private_queue;
+BUILD_ASSERT(CONFIG_KFSW_TEMP_EXAMPLE_PRIORITY <= K_LOWEST_APPLICATION_THREAD_PRIO,
+	     "KFSW_TEMP_EXAMPLE_PRIORITY must be an application priority");
 static K_THREAD_STACK_DEFINE(sensor_stack, CONFIG_KFSW_TEMP_EXAMPLE_STACK_SIZE);
 #endif
 static void poll_work_handler(struct k_work *work);

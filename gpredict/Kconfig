@@ -8,11 +8,12 @@ menuconfig KFSW_GPREDICT
 if KFSW_GPREDICT
 
 config KFSW_GPREDICT_GRACE_MS
-	int "Grace period before silence ends the pass, in milliseconds"
+	int "Grace period for tracking and holding, in milliseconds"
 	range 250 600000
 	default 5000
 	help
-	  How long the antenna holds its last bearing before parking. Too short
+	  A silent predictor triggers holding after one grace period and
+	  parking after two, both measured from the last bearing. Too short
 	  parks in the middle of a pass every time the predictor or the link to
 	  it hesitates, and the rest of the pass is lost. Too long leaves the
 	  antenna pointing at empty sky after the pass, and the next pass starts
