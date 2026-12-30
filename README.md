@@ -60,7 +60,7 @@ data. The expected baud rate defaults to 57600.
 empty value. `uhf_encrypt_enable` is the master switch; `uhf_encrypt_tx` and
 `uhf_encrypt_rx` select each direction. These settings accept local writes
 only, and the radio module saves them outside the FTP directory. Check
-`uhf_crypto_error`, then use `uhf connect` and `uhf status` to inspect sessions.
+`uhf_crypto_error`, then use `comms uhf connect` and `comms uhf status` to inspect sessions.
 
 Packets keep using the current settings while a change is saved. A successful
 save applies the change and clears the sessions; a failed save keeps the old
