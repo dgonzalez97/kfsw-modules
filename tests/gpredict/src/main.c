@@ -190,6 +190,16 @@ ZTEST(modules_gpredict, test_parked_bearing_starts_tracking)
 	zassert_equal(status.refusals, 0U);
 }
 
+ZTEST(modules_gpredict, test_unknown_transitions_enter_fault)
+{
+	zassert_equal(kfsw_gpredict_next((enum kfsw_gpredict_state)GP_STATE_COUNT,
+					 KFSW_GPREDICT_EVENT_CLEARED),
+		      KFSW_GPREDICT_FAULT);
+	zassert_equal(kfsw_gpredict_next(KFSW_GPREDICT_TRACKING,
+					 (enum kfsw_gpredict_event)GP_EVENT_COUNT),
+		      KFSW_GPREDICT_FAULT);
+}
+
 ZTEST(modules_gpredict, test_tracking_silence_holds)
 {
 	struct kfsw_gpredict_status status;
@@ -539,6 +549,37 @@ ZTEST(modules_gpredict, test_silence_check_is_quiet_within_the_grace_period)
 	clock_offset_ms += 1;
 	gpredict_silence_check();
 	zassert_equal(current_state(), KFSW_GPREDICT_HOLDING);
+
+	/* A second wakeup cannot spend the same grace period twice. */
+	gpredict_silence_check();
+	zassert_equal(current_state(), KFSW_GPREDICT_HOLDING);
+	clock_offset_ms += GP_GRACE_MS;
+	gpredict_silence_check();
+	zassert_equal(current_state(), KFSW_GPREDICT_PARKING);
+	zassert_equal(read_status().passes_ended, 1U);
+}
+
+ZTEST(modules_gpredict, test_grace_change_counts_silence_since_last_bearing)
+{
+	gpredict_grace_set(4U * GP_GRACE_MS);
+	zassert_ok(kfsw_gpredict_bearing(&mid_bearing));
+	clock_offset_ms += GP_GRACE_MS;
+	gpredict_grace_set(GP_GRACE_MS);
+	k_sleep(K_MSEC(GP_GRACE_MS / 2U));
+	zassert_equal(current_state(), KFSW_GPREDICT_HOLDING);
+	zassert_ok(kfsw_gpredict_bearing(&mid_bearing));
+	k_sleep(K_MSEC(GP_GRACE_MS / 2U));
+	zassert_equal(current_state(), KFSW_GPREDICT_TRACKING);
+}
+
+ZTEST(modules_gpredict, test_delayed_silence_work_ends_one_pass)
+{
+	zassert_ok(kfsw_gpredict_bearing(&mid_bearing));
+	clock_offset_ms += 2U * GP_GRACE_MS;
+	gpredict_silence_check();
+	gpredict_silence_check();
+	zassert_equal(current_state(), KFSW_GPREDICT_PARKING);
+	zassert_equal(read_status().passes_ended, 1U);
 }
 
 ZTEST(modules_gpredict, test_counters_saturate)

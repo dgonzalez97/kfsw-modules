@@ -38,8 +38,7 @@ int gpredict_grace_validate(uint32_t grace_ms);
 void gpredict_grace_set(uint32_t grace_ms);
 
 /**
- * End the pass if the predictor has been quiet for a grace period. The work
- * handler is a call to this, so a test can drive it from its own clock.
+ * Hold after one grace period of silence and start parking after two.
  */
 void gpredict_silence_check(void);
 

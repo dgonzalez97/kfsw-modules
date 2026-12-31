@@ -58,7 +58,7 @@ config KFSW_TEMP_EXAMPLE_STACK_SIZE
 config KFSW_TEMP_EXAMPLE_PRIORITY
 	int "Sensor workqueue priority"
 	depends on KFSW_TEMP_EXAMPLE_OWN_WORKQUEUE
-	range 2 15
+	range 2 14
 	default 5
 	help
 	  Use a lower scheduling priority than the CSP router and health work.
