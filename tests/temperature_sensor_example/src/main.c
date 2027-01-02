@@ -22,6 +22,7 @@
 #define TEMP_ALARM_MC_OFFSET 0x18U
 
 static uint64_t now_ms;
+static struct kfsw_temp_example_reading initial;
 
 uint64_t __wrap_kfsw_time_monotonic_ms(void)
 {
@@ -77,20 +78,17 @@ static void *temp_example_setup(void)
 	zassert_ok(kfsw_param_init(parameter_sets, ARRAY_SIZE(parameter_sets)));
 	zassert_ok(kfsw_command_init(command_sets, ARRAY_SIZE(command_sets)));
 	zassert_ok(kfsw_temp_example_init());
+	zassert_ok(kfsw_temp_example_get(&initial));
 	return NULL;
 }
 
 ZTEST(temp_example, test_starts_absent_not_cold)
 {
-	struct kfsw_temp_example_reading reading;
-
-	kfsw_temp_example_store_failure();
-
-	zassert_ok(kfsw_temp_example_get(&reading));
-	zassert_false(reading.valid);
-	zassert_equal(reading.milli_c, KFSW_TEMP_EXAMPLE_INVALID_MILLI_C);
-	/* An unread sensor must not look like a reading of 0 C. */
-	zassert_not_equal(reading.milli_c, 0);
+	zassert_false(initial.valid);
+	zassert_equal(initial.milli_c, KFSW_TEMP_EXAMPLE_INVALID_MILLI_C);
+	zassert_equal(initial.samples, 0U);
+	zassert_equal(initial.failures, 0U);
+	zassert_equal(initial.alarms, 0U);
 }
 
 ZTEST(temp_example, test_reading_reaches_the_table)
@@ -158,8 +156,6 @@ ZTEST(temp_example, test_rejects_a_null_destination)
 	zassert_equal(kfsw_temp_example_get(NULL), -EINVAL);
 }
 
-ZTEST_SUITE(temp_example, NULL, temp_example_setup, NULL, NULL, NULL);
-
 ZTEST(temp_example, test_age_limit_and_recovery_across_uptime_wrap)
 {
 	struct kfsw_temp_example_reading reading;
@@ -225,8 +221,6 @@ ZTEST(temp_example, test_alarm_raises_and_clears_one_event_each)
 
 	store_reading(20000, 13U);
 	check_last_event(KFSW_EVENT_TEMP_EXAMPLE_ALARM_CLEARED, 20000);
-
-	set_alarm(CONFIG_KFSW_TEMP_EXAMPLE_ALARM_MILLI_C);
 }
 
 ZTEST(temp_example, test_alarm_setting_is_a_persistent_configuration)
@@ -252,13 +246,32 @@ ZTEST(temp_example, test_alarm_setting_is_a_persistent_configuration)
 		      -ERANGE);
 }
 
+ZTEST(temp_example, test_clear_refuses_extra_argument_before_changing_counters)
+{
+	struct kfsw_command_result result = {0};
+	struct kfsw_command_arg extra = {.type = KFSW_COMMAND_TYPE_U32, .value.u32 = 1U};
+
+	zassert_ok(kfsw_temp_example_clear());
+	store_reading(20000, 10U);
+	kfsw_temp_example_store_failure();
+	store_reading(90000, 20U);
+	zassert_not_equal(kfsw_command_invoke("temp_clear", &extra, 1U, &result), 0);
+	zassert_equal(result.status, KFSW_COMMAND_INVALID_ARGUMENT);
+	zassert_equal(read_u32(TEMP_SAMPLES_OFFSET), 2U);
+	zassert_equal(read_u32(TEMP_FAILURES_OFFSET), 1U);
+	zassert_equal(read_u32(TEMP_ALARMS_OFFSET), 1U);
+}
+
 ZTEST(temp_example, test_clear_command_zeroes_the_counters)
 {
 	struct kfsw_command_result result = {0};
 	struct kfsw_command_info info;
 
+	set_alarm(30000);
 	store_reading(1000, 20U);
 	kfsw_temp_example_store_failure();
+	store_reading(31000, 30U);
+	zassert_true(read_u32(TEMP_ALARMS_OFFSET) > 0U);
 	zassert_ok(kfsw_command_find("temp_clear", &info));
 	zassert_equal(info.id, KFSW_COMMAND_ID_TEMP_EXAMPLE_CLEAR);
 
@@ -268,8 +281,24 @@ ZTEST(temp_example, test_clear_command_zeroes_the_counters)
 	zassert_equal(read_u32(TEMP_FAILURES_OFFSET), 0U);
 	zassert_equal(read_u32(TEMP_ALARMS_OFFSET), 0U);
 
-	/* A wrong argument count is refused before the handler runs. */
-	struct kfsw_command_arg extra = {.type = KFSW_COMMAND_TYPE_U32, .value.u32 = 1U};
+	zassert_equal(read_i32(TEMP_ALARM_MC_OFFSET), 30000);
+	zassert_equal(read_i32(TEMP_MILLI_C_OFFSET), 31000);
+	zassert_equal(read_u32(TEMP_LAST_MS_OFFSET), 30U);
+	zassert_equal(read_u8(TEMP_VALID_OFFSET), 1U);
 
-	zassert_not_equal(kfsw_command_invoke("temp_clear", &extra, 1U, &result), 0);
+	/* The alarm is still raised. Another hot sample is not a new crossing. */
+	store_reading(32000, 40U);
+	zassert_equal(read_u32(TEMP_SAMPLES_OFFSET), 1U);
+	zassert_equal(read_u32(TEMP_ALARMS_OFFSET), 0U);
+	store_reading(20000, 50U);
+	store_reading(30000, 60U);
+	zassert_equal(read_u32(TEMP_ALARMS_OFFSET), 1U);
 }
+
+static void reset_threshold(void *unused)
+{
+	ARG_UNUSED(unused);
+	set_alarm(CONFIG_KFSW_TEMP_EXAMPLE_ALARM_MILLI_C);
+}
+
+ZTEST_SUITE(temp_example, NULL, temp_example_setup, NULL, reset_threshold, NULL);
