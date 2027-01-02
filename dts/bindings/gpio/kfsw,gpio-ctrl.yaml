@@ -1,0 +1,23 @@
+description: Named GPIO lines exported to the K-FSW shell and PARAM
+compatible: "kfsw,gpio-ctrl"
+include: base.yaml
+
+child-binding:
+  description: |
+    The node name is the line name. Supply exactly one GPIO, either
+    directly or by referencing a board node with a gpios property.
+  properties:
+    gpios:
+      type: phandle-array
+    source:
+      type: phandle
+      description: Existing GPIO consumer, for example a board LED
+    mode:
+      type: string
+      required: true
+      enum: ["input", "output-inactive", "output-active"]
+      description: Direction and initial logical state, after applying polarity
+    param-offset:
+      type: int
+      required: true
+      description: Stable byte offset within PARAM table 68 (0 to 255)

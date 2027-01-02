@@ -11,9 +11,6 @@
  * The table keeps its own copy of each value and refreshes it from the module's
  * snapshot, so the module's lock never covers what the parameter service reads.
  * The names predate the prefix rule and are kept because the ground uses them.
- *
- * TODO(template): one definition per value the ground needs; the LEDs show a
- * setting whose write can fail, so it uses apply.
  */
 
 static uint32_t press_count;

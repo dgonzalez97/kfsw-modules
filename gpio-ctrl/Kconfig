@@ -1,42 +1,67 @@
+menuconfig KFSW_GPIO_CTRL
+	bool "Named GPIO lines"
+	depends on KFSW_PARAM && GPIO
+	help
+	  Expose only the lines under kfsw,gpio-ctrl in devicetree.
+	  Each input or output has a volatile gpio_<name> parameter.
+
+if KFSW_GPIO_CTRL
+
+config KFSW_GPIO_CTRL_DEBOUNCE_MS
+	int "Input debounce interval in milliseconds"
+	range 1 1000
+	default 30
+	help
+	  Each input is sampled this long after its most recent edge.
+
+config KFSW_GPIO_CTRL_SHELL
+	bool "Named GPIO shell command"
+	depends on SHELL && !GPIO_SHELL
+	default y
+	help
+	  List lines with gpio list. Read or drive one with gpio <name> [on|off].
+	  Zephyr's raw GPIO shell uses the same command name.
+
+endif
+
 menuconfig KFSW_BUTTON_TEST
-	bool "K-FSW button_test example module"
+	bool "Button and LED compatibility interface"
 	depends on KFSW_PARAM
 	help
-	  Enable the button and LED example module: debounced presses, a status
-	  API and read-only parameters.
+	  Keep PARAM table 67 and the original button and LED API.
+	  With named GPIO, map these to button, green, blue and red.
+	  Older configurations can still select the original chosen nodes.
 
 if KFSW_BUTTON_TEST
 
 config KFSW_BUTTON_TEST_GPIO
-	bool "Physical GPIO button input"
+	bool "Original button input" if !KFSW_GPIO_CTRL
 	depends on GPIO
+	default y if KFSW_GPIO_CTRL
 	help
-	  Bind button_test to the GPIO node selected by the composition's
-	  kfsw,button-test-button Devicetree chosen property. Leave this disabled
-	  for software-only state and PARAM tests.
+	  Use kfsw,button-test-button on older profiles without a named map.
 
 config KFSW_BUTTON_TEST_LED_GPIO
-	bool "Physical GPIO LED outputs"
+	bool "Original LED outputs" if !KFSW_GPIO_CTRL
 	depends on GPIO
+	default y if KFSW_GPIO_CTRL
 	help
-	  Bind the green, blue, and red hardware-test LEDs to GPIO nodes selected
-	  by the composition's kfsw,button-test-led-* Devicetree chosen
-	  properties. Each node's GPIO flags define its active polarity.
+	  Use the kfsw,button-test-led-* nodes on older profiles.
 
 config KFSW_BUTTON_TEST_DEBOUNCE_MS
-	int "Button debounce interval in milliseconds"
+	int "Button debounce interval in milliseconds" if !KFSW_GPIO_CTRL
 	depends on KFSW_BUTTON_TEST_GPIO
 	range 1 1000
+	default KFSW_GPIO_CTRL_DEBOUNCE_MS if KFSW_GPIO_CTRL
 	default 30
 	help
-	  Delay from the most recent GPIO edge until the logical button level is
-	  sampled. Each new edge restarts this interval.
+	  Older profiles use this interval after the most recent button edge.
 
 config KFSW_BUTTON_TEST_SHELL
-	bool "button_test hardware-test shell commands"
+	bool "Button and LED compatibility commands"
 	depends on SHELL
 	default y
 	help
-	  Add `button_test status` and `test led <green|blue|red> <on|off>`.
+	  Add button_test status and test led <green|blue|red> <on|off>.
 
-endif # KFSW_BUTTON_TEST
+endif

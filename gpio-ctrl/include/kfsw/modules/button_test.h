@@ -47,8 +47,8 @@ struct kfsw_button_test_status {
 /**
  * Initialize the module and its GPIO.
  *
- * State starts at zero on each boot. A button already held at startup is not
- * counted until it is released and pressed again.
+ * Counters start at zero on each boot. The map sets initial LED levels. A button already held at
+ * startup is not counted until it is released and pressed again.
  *
  * @return 0 on success, or a negative errno value when GPIO setup fails.
  */
