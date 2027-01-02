@@ -4,6 +4,20 @@ The module to copy when a new device needs a K-FSW client. It reads one
 sensor, keeps the latest value, and shows each way a module talks to the rest
 of the system.
 
+## Read the MCU temperature
+
+From the west root, build the NUCLEO-L496ZG die sensor profile.
+
+```bash
+./k-fsw/tools/build.sh nucleo_l496zg --profile nucleo-temperature
+```
+
+On the running image, use `temp status`, then `param get temp_valid`.
+When valid, `param get temp_mcu_mc` reports the die temperature in
+millidegrees Celsius. The Linux profile `linux-temperature.conf` has no
+physical sensor and reports an invalid sample. For digital inputs or LED
+control, use [named GPIO](../gpio-ctrl/README.md).
+
 ## Files
 
 | File | Holds |

@@ -3,7 +3,7 @@
 Device and subsystem modules: the code for a specific piece of hardware, built
 on the K-FSW services, comms and platform layers.
 
-The examples cover a Holybro SiK UHF radio, board buttons and LEDs, and an
+The examples cover a Holybro SiK UHF radio, named GPIO lines, and an
 MCU temperature sensor. The `gpredict` module tracks spacecraft passes.
 Add other device or subsystem modules here.
 
@@ -42,7 +42,8 @@ the node.
 | 50 | `radio-uhf` | Identity, status, optional encryption settings |
 | 51 | `temperature-sensor-example`, as `temp_example` | 7: six readings and a writable alarm threshold |
 | 52 | `gpredict` | Pass state, bearings and spacecraft profiles |
-| 67 | `button-test`, as `button` | 5: two counters, three LED controls |
+| 67 | `gpio-ctrl` compatibility table `button` | Press count, time and three LED controls |
+| 68 | `gpio-ctrl`, as `gpio` | One byte per named line |
 
 A duplicate name or address is rejected at startup.
 
@@ -81,42 +82,15 @@ SiK AT commands are not supported yet. Entering command mode interrupts the
 serial link, so it needs its own design. The module never sends `AT&W`, `AT&F`
 or `ATS...` and doesn't change the `MAVLINK=1` setting.
 
-## button-test
+## Named GPIO
 
-`button_test` is a small example of a hardware module with state. Its parameter
-table is `button`; the shell commands are `button_test status` and `test led`.
-
-```text
-  button --> edge ISR --> debounce work ----+
-  LEDs  <--> LED setter <--> shell          +--> module state
-                                            |        |
-                                            |        v
-                                            +--> status API
-```
-
-The source names no board, MCU, GPIO controller or pin. A target overlay maps
-the chosen properties to real GPIO nodes, and the devicetree flags set
-active-low or active-high.
-
-The ISR only reschedules the debounce work. After the debounce interval the
-work reads the button: a stable change from released to pressed counts once,
-holding doesn't count again, and a stable release re-arms it. Init runs the same
-check after enabling interrupts, so a press during GPIO setup is not lost.
-
-The module keeps a press count, the time of the last press and three LED
-states. They start at zero on every boot and are not saved. Nothing is
-allocated, no thread is created, and the counters saturate instead of wrapping.
-
-The status API copies all five values under one lock. The parameters are read
-one at a time, so use the status API for a consistent snapshot.
-
-The first hardware mapping is the NUCLEO USER button and its three LEDs. The
-state, settings, shell and GPIO emulator tests run without the board; the
-hardware test is in `k-fsw/tests/hil/button-test/`.
+[Configure a line and switch LD1](gpio-ctrl/README.md). Each enabled
+devicetree child adds a shell name and a PARAM entry. The NUCLEO profile
+keeps the original button and LED commands and table 67.
 
 ## temperature-sensor-example
 
-Publishes sensor readings in a parameter table using the Zephyr sensor API.
+The [temperature example](temperature-sensor-example/README.md) publishes readings in a parameter table using the Zephyr sensor API.
 On the NUCLEO-L496ZG it reads the factory-calibrated die temperature on ADC1
 channel 17; no external wiring is needed.
 
@@ -156,7 +130,7 @@ need: `radio-uhf` has an interface, a table and a Holybro implementation, but no
 health directory.
 
 Every module's Ztest suites live here, in `tests/<suite>/`, and not in k-fsw:
-`button_test`, `gpredict`, `radio_crypto`, `radio_uhf`, `sensor_queue` and
+`gpio_ctrl`, `button_test`, `gpredict`, `radio_crypto`, `radio_uhf`, `sensor_queue` and
 `temperature_sensor_example`. The k-fsw unit stage runs this directory as a
 second Twister suite root.
 
@@ -177,10 +151,10 @@ commands are absent from `help` with nothing reporting a problem. Give the file
 a Zephyr library instead, which is linked whole:
 
 ```cmake
-if(CONFIG_KFSW_BUTTON_TEST_SHELL)
-    zephyr_library_named(kfsw_button_test_shell)
-    zephyr_library_sources(src/button_test_shell.c)
-    zephyr_library_link_libraries(kfsw::button_test)
+if(CONFIG_KFSW_GPIO_CTRL_SHELL)
+    zephyr_library_named(kfsw_gpio_ctrl_shell)
+    zephyr_library_sources(src/gpio_ctrl_shell.c)
+    zephyr_library_link_libraries(kfsw::gpio_ctrl)
 endif()
 ```
 
