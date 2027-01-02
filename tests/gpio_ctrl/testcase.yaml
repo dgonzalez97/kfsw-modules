@@ -1,0 +1,8 @@
+common:
+  tags: [kfsw, modules, gpio, parameter]
+  platform_allow: [native_sim/native/64]
+  integration_platforms: [native_sim/native/64]
+tests:
+  kfsw.modules.gpio_ctrl: {}
+  kfsw.modules.gpio_ctrl.duplicate:
+    extra_args: EXTRA_DTC_OVERLAY_FILE=duplicate.overlay
