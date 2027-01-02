@@ -1,0 +1,10 @@
+common:
+  tags: [kfsw, modules, gpio]
+  platform_allow: [native_sim/native/64]
+  integration_platforms: [native_sim/native/64]
+tests:
+  kfsw.modules.gpio_ctrl.interrupt_error: {}
+  kfsw.modules.gpio_ctrl.output_error:
+    extra_args: EXTRA_DTC_OVERLAY_FILE=output.overlay
+  kfsw.modules.gpio_ctrl.reserved_pin:
+    extra_args: EXTRA_DTC_OVERLAY_FILE=reserved.overlay

@@ -22,19 +22,41 @@ int gpio_ctrl_drive(const struct gpio_dt_spec *pin, bool active)
 #define DEBOUNCE_MS CONFIG_KFSW_BUTTON_TEST_DEBOUNCE_MS
 #endif
 
+#define READ_RETRY_MS 100
+
+static void read_input(struct gpio_ctrl_input *input)
+{
+	atomic_val_t edge_id = atomic_get(&input->edges);
+
+	if (k_work_delayable_remaining_get(&input->work) != 0) {
+		return;
+	}
+	int level = gpio_pin_get_dt(&input->line->pin);
+
+	/* An expander read may span an interrupt. Let the new edge settle. */
+	if (edge_id != atomic_get(&input->edges)) {
+		return;
+	}
+	if (level >= 0) {
+		gpio_ctrl_sample(input->line, level != 0, kfsw_time_monotonic_ms());
+		return;
+	}
+	input->error = level;
+	/* One retry per edge, without displacing a newer debounce deadline. */
+	if (input->retried_edge != edge_id) {
+		input->retried_edge = edge_id;
+		(void)k_work_schedule(&input->work, K_MSEC(READ_RETRY_MS));
+	}
+}
+
 static void debounce(struct k_work *work)
 {
 	struct gpio_ctrl_input *input =
 		CONTAINER_OF(k_work_delayable_from_work(work), struct gpio_ctrl_input, work);
 
 	k_mutex_lock(&gpio_ctrl_lock, K_FOREVER);
-	if (gpio_ctrl_ready && k_work_delayable_remaining_get(&input->work) == 0) {
-		int level = gpio_pin_get_dt(&input->line->pin);
-		if (level < 0) {
-			input->error = level;
-		} else {
-			gpio_ctrl_sample(input->line, level != 0, kfsw_time_monotonic_ms());
-		}
+	if (gpio_ctrl_ready) {
+		read_input(input);
 	}
 	k_mutex_unlock(&gpio_ctrl_lock);
 }
@@ -45,6 +67,7 @@ static void edge(const struct device *port, struct gpio_callback *callback, gpio
 
 	ARG_UNUSED(port);
 	ARG_UNUSED(pins);
+	(void)atomic_inc(&input->edges);
 	(void)k_work_reschedule(&input->work, K_MSEC(DEBOUNCE_MS));
 }
 
@@ -63,6 +86,7 @@ static int start_input(struct gpio_ctrl_line *line)
 	/* A line already active at boot is not a new press. */
 	line->active = level != 0;
 	input->line = line;
+	atomic_set(&input->edges, 1);
 	k_work_init_delayable(&input->work, debounce);
 	gpio_init_callback(&input->callback, edge, BIT(line->pin.pin));
 	result = gpio_add_callback(line->pin.port, &input->callback);
@@ -106,9 +130,9 @@ static int start_inputs(void)
 }
 #endif
 
-int gpio_ctrl_prepare(void)
-{
 #if CONFIG_GPIO
+static int check_map(void)
+{
 	for (size_t i = 0; i < gpio_ctrl_line_count; i++) {
 		const struct gpio_ctrl_line *line = &gpio_ctrl_lines[i];
 		if (line->pin.port == NULL) {
@@ -117,6 +141,10 @@ int gpio_ctrl_prepare(void)
 		if (!gpio_is_ready_dt(&line->pin)) {
 			return -ENODEV;
 		}
+		const struct gpio_driver_config *config = line->pin.port->config;
+		if (!gpio_port_pin_is_supported(config->port_pin_mask, line->pin.pin)) {
+			return -EINVAL;
+		}
 		for (size_t j = 0; j < i; j++) {
 			const struct gpio_dt_spec *other = &gpio_ctrl_lines[j].pin;
 			if (line->pin.port == other->port && line->pin.pin == other->pin) {
@@ -124,22 +152,52 @@ int gpio_ctrl_prepare(void)
 			}
 		}
 	}
+	return 0;
+}
+
+/* Once startup fails, writes are refused. Try to release every attempted output
+ * while preserving the original error, even if a driver rejects cleanup too.
+ */
+static void deactivate_outputs(size_t count)
+{
+	for (size_t i = 0; i < count; i++) {
+		struct gpio_ctrl_line *line = &gpio_ctrl_lines[i];
+
+		if (line->input == NULL && line->pin.port != NULL) {
+			(void)gpio_pin_configure_dt(&line->pin, GPIO_OUTPUT_INACTIVE);
+		}
+	}
+}
+#endif
+
+int gpio_ctrl_prepare(void)
+{
+#if CONFIG_GPIO
+	int result = check_map();
+
+	if (result != 0) {
+		return result;
+	}
 	for (size_t i = 0; i < gpio_ctrl_line_count; i++) {
 		struct gpio_ctrl_line *line = &gpio_ctrl_lines[i];
 		if (line->input != NULL || line->pin.port == NULL) {
 			continue;
 		}
 		gpio_flags_t flags = line->initial ? GPIO_OUTPUT_ACTIVE : GPIO_OUTPUT_INACTIVE;
-		int rc = gpio_pin_configure_dt(&line->pin, flags);
-		if (rc != 0) {
-			return rc;
+		result = gpio_pin_configure_dt(&line->pin, flags);
+		if (result != 0) {
+			deactivate_outputs(i + 1U);
+			return result;
 		}
 		line->active = line->initial;
 	}
-#endif
 #if CONFIG_KFSW_GPIO_CTRL || CONFIG_KFSW_BUTTON_TEST_GPIO
-	return start_inputs();
-#else
-	return 0;
+	result = start_inputs();
+	if (result != 0) {
+		deactivate_outputs(gpio_ctrl_line_count);
+		return result;
+	}
 #endif
+#endif
+	return 0;
 }

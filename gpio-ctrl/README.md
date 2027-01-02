@@ -51,11 +51,15 @@ for a board node or replace it with a single
 one owner. The name `list` is reserved.
 
 - `input` is read-only. Edges restart `CONFIG_KFSW_GPIO_CTRL_DEBOUNCE_MS`
-  (30 ms by default). PARAM reports 255 if a sample is unavailable.
+  (30 ms by default). After a read error PARAM reports 255. One retry
+  follows after 100 ms. If that fails, the value stays unavailable until
+  the next edge restarts debounce.
 - `output-inactive` and `output-active` set the logical startup level.
   Active-low wiring inverts the pin. Reads report the last successful
   setting. Shell and PARAM writes (local or remote) apply immediately
-  without a PIN. Nothing is saved across resets.
+  without a PIN. Nothing is saved across resets. A startup error disables
+  all lines until reset. The driver tries to deactivate outputs it touched.
+  An `output-active` pin can turn on briefly before a later step fails.
 
 The NUCLEO profile keeps `button_test status`, `test led green on` and
 table 67, including `led_green` and the other former names. For a sampled

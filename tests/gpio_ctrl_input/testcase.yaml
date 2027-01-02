@@ -1,0 +1,5 @@
+tests:
+  kfsw.modules.gpio_ctrl.input_fault:
+    tags: [kfsw, modules, gpio]
+    platform_allow: [native_sim/native/64]
+    integration_platforms: [native_sim/native/64]

@@ -1,0 +1,9 @@
+description: Test input that can report an error or interrupt during a sample
+compatible: "vnd,kfsw-input"
+include: [gpio-controller.yaml, base.yaml]
+properties:
+  "#gpio-cells":
+    const: 2
+gpio-cells:
+  - pin
+  - flags

@@ -3,11 +3,14 @@
 
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
 
 struct gpio_ctrl_input {
 	struct gpio_callback callback;
 	struct k_work_delayable work;
 	struct gpio_ctrl_line *line;
+	atomic_t edges;
+	atomic_val_t retried_edge;
 	int error;
 	uint32_t presses;
 	uint32_t last_press_s;

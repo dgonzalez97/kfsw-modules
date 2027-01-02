@@ -1,0 +1,29 @@
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	chosen { kfsw,gpio-ctrl = &lines; };
+	lines: gpio-lines {
+		compatible = "kfsw,gpio-ctrl";
+		high: high {
+			gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+			mode = "output-active";
+			param-offset = <0>;
+		};
+		low: low {
+			gpios = <&gpio0 2 GPIO_ACTIVE_LOW>;
+			mode = "output-active";
+			param-offset = <1>;
+		};
+		last: last {
+			gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
+			mode = "input";
+			param-offset = <2>;
+		};
+	};
+};
+
+/* The last line requires both edges. */
+&gpio0 {
+	ngpios = <5>;
+	/delete-property/ falling-edge;
+};

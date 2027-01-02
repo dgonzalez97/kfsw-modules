@@ -26,7 +26,8 @@ struct kfsw_gpio_ctrl_info {
 	bool active;      /**< Debounced input or last successful output setting. */
 };
 
-/** Configure the map once. Returns zero or a negative configuration or driver error. */
+/** Configure the map once. Returns zero or a negative configuration or driver error.
+ * On failure, writes stay disabled and cleanup of attempted outputs is best effort. */
 int kfsw_gpio_ctrl_init(void);
 
 /** Number of enabled lines. */

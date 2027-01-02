@@ -1,0 +1,18 @@
+#include <zephyr/dt-bindings/gpio/gpio.h>
+/ {
+	chosen { kfsw,gpio-ctrl = &lines; };
+	port: test-input {
+		compatible = "vnd,kfsw-input";
+		gpio-controller;
+		#gpio-cells = <2>;
+		ngpios = <1>;
+	};
+	lines: gpio-lines {
+		compatible = "kfsw,gpio-ctrl";
+		door {
+			gpios = <&port 0 GPIO_ACTIVE_HIGH>;
+			mode = "input";
+			param-offset = <0>;
+		};
+	};
+};
