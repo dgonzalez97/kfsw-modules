@@ -34,7 +34,7 @@ target_link_libraries(kfsw_temperature_sensor_example
         kfsw::services
 )
 
-# Linked whole for the same reason as button-test: nothing calls into a shell
+# Linked whole for the same reason as gpio-ctrl: nothing calls into a shell
 # group, so an archive member holding only its section would be discarded.
 if(CONFIG_KFSW_TEMP_EXAMPLE_SHELL)
     zephyr_library_named(kfsw_temperature_sensor_example_shell)

@@ -5,7 +5,7 @@ project(kfsw_button_test_tests LANGUAGES C)
 
 target_sources(app PRIVATE src/main.c)
 target_include_directories(app PRIVATE
-    ${CMAKE_CURRENT_LIST_DIR}/../../button-test/src
+    ${CMAKE_CURRENT_LIST_DIR}/../../gpio-ctrl/src
 )
 target_link_libraries(app PRIVATE
     kfsw::button_test
